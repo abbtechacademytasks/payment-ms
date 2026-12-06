@@ -31,3 +31,4 @@ services:
 
 volumes:
   payment-data:
+    name: ${PAYMENT_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_payment-data}
