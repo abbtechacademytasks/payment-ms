@@ -1,0 +1,34 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: payment-ms
+  datasource:
+    url: ${PAYMENT_DB_URL:jdbc:postgresql://localhost:5433/paymentdb}
+    username: ${PAYMENT_DB_USER:payment}
+    password: ${PAYMENT_DB_PASSWORD:payment_demo}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: always
+  cloud:
+    openfeign:
+      client:
+        config:
+          account-ms:
+            connectTimeout: 3000
+            readTimeout: 3000
+            followRedirects: false
+
+account-service:
+  url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+
+logging:
+  level:
+    academy.abb.payment.client.AccountClient: DEBUG
+  pattern:
+    level: "%5p [requestId=%X{requestId:-}]"
