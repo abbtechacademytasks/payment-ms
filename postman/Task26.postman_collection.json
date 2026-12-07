@@ -1,0 +1,877 @@
+{
+  "info": {
+    "name": "Task 26 · Account and Payment",
+    "description": "Bring up both Compose projects. Run Live first. Run Account outage only while account-ms is stopped. The collection uses synthetic demo data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "accountUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "paymentUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "demoPassword",
+      "value": "Task26Demo123!"
+    }
+  ],
+  "item": [
+    {
+      "name": "Live",
+      "item": [
+        {
+          "name": "Account OpenAPI advertises Bearer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Swagger supports Bearer authorization\", () => {",
+                  "    pm.expect(pm.response.json().components.securitySchemes.bearerAuth.scheme).to.eql(\"bearer\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{accountUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Payment OpenAPI exposes payment endpoints",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"OpenAPI documents payment creation\", () => {",
+                  "    pm.expect(pm.response.json().paths[\"/api/payments\"].post).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{paymentUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Register fresh test user",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"signupEmail\", \"e2e-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+                  "pm.collectionVariables.set(\"traceId\", \"task26-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const user = pm.response.json();",
+                  "pm.test(\"Registers a USER and omits the password\", () => {",
+                  "    pm.expect(user.email).to.eql(pm.collectionVariables.get(\"signupEmail\"));",
+                  "    pm.expect(user.role).to.eql(\"USER\");",
+                  "    pm.expect(user).not.to.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{accountUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Demo\",\n  \"lastName\": \"Student\",\n  \"email\": \"{{signupEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login as the newly registered user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const login = pm.response.json();",
+                  "pm.test(\"Returns a signed access token valid for one hour\", () => {",
+                  "    pm.expect(login.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(login.expiresIn).to.eql(3600);",
+                  "    pm.expect(login.accessToken).to.match(/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/);",
+                  "});",
+                  "pm.collectionVariables.set(\"signupToken\", login.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{accountUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{signupEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login as Ana (USER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const login = pm.response.json();",
+                  "pm.test(\"Returns a signed access token valid for one hour\", () => {",
+                  "    pm.expect(login.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(login.expiresIn).to.eql(3600);",
+                  "    pm.expect(login.accessToken).to.match(/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/);",
+                  "});",
+                  "pm.collectionVariables.set(\"userToken\", login.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{accountUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@example.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login as ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const login = pm.response.json();",
+                  "pm.test(\"Returns a signed access token valid for one hour\", () => {",
+                  "    pm.expect(login.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(login.expiresIn).to.eql(3600);",
+                  "    pm.expect(login.accessToken).to.match(/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/);",
+                  "});",
+                  "pm.collectionVariables.set(\"adminToken\", login.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{accountUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "My profile comes from the current JWT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Profile belongs to Ana and has no password\", () => {",
+                  "    pm.expect(pm.response.json().email).to.eql(\"ana@example.test\");",
+                  "    pm.expect(pm.response.json()).not.to.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{accountUrl}}/api/users/me"
+          }
+        },
+        {
+          "name": "List my accounts without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(401);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/accounts/my\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{accountUrl}}/api/accounts/my"
+          }
+        },
+        {
+          "name": "USER cannot list all users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(403);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/users\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{accountUrl}}/api/users"
+          }
+        },
+        {
+          "name": "ADMIN can list all users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const users = pm.response.json();",
+                  "pm.test(\"Demo users exist and password fields are absent\", () => {",
+                  "    pm.expect(users.length).to.be.at.least(5);",
+                  "    users.forEach(user => pm.expect(user).not.to.have.property(\"password\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{accountUrl}}/api/users"
+          }
+        },
+        {
+          "name": "Create a new account for the current user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const account = pm.response.json();",
+                  "pm.test(\"Starts active with a generated number and zero balance\", () => {",
+                  "    pm.expect(account.accountNumber).to.match(/^AZ[0-9]{16}$/);",
+                  "    pm.expect(account.status).to.eql(\"ACTIVE\");",
+                  "    pm.expect(account.currency).to.eql(\"EUR\");",
+                  "    pm.expect(Number(account.balance)).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{signupToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{accountUrl}}/api/accounts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"EUR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List Ana's accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Includes the ACTIVE AZN fixture\", () => {",
+                  "    pm.expect(pm.response.json().map(a => a.accountNumber)).to.include(\"AZ0000000000000001\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{accountUrl}}/api/accounts/my"
+          }
+        },
+        {
+          "name": "Record a payment through Feign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const payment = pm.response.json();",
+                  "pm.test(\"Persists a COMPLETED payment with the account ID\", () => {",
+                  "    pm.expect(payment.accountId).to.eql(1);",
+                  "    pm.expect(payment.accountNumber).to.eql(\"AZ0000000000000001\");",
+                  "    pm.expect(Number(payment.amount)).to.eql(12.5);",
+                  "    pm.expect(payment.status).to.eql(\"COMPLETED\");",
+                  "});",
+                  "pm.collectionVariables.set(\"paymentId\", payment.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{traceId}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000001\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"{{traceId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Read the created payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Returns the created payment ID\", () => {",
+                  "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"paymentId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments/{{paymentId}}"
+          }
+        },
+        {
+          "name": "List payments for an account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Includes the created payment\", () => {",
+                  "    pm.expect(pm.response.json().map(p => p.id)).to.include(Number(pm.collectionVariables.get(\"paymentId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments?accountNumber=AZ0000000000000001"
+          }
+        },
+        {
+          "name": "Payment without a token maps upstream 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(401);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000001\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown account maps upstream 404 and preserves message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(404);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});",
+                  "pm.test(\"Preserves the account service message\", () => {",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Hesab tapılmadı: AZ9999999999999999\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ9999999999999999\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "BLOCKED account rejects payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(400);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000002\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Currency mismatch rejects payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(400);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000004\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER cannot pay from an account owned by another user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(403);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000003\",\n  \"amount\": 12.5,\n  \"currency\": \"USD\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ADMIN can pay from another user's account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Completes the payment with ADMIN permission\", () => {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"COMPLETED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000001\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject a zero amount before calling the account service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(400);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000001\",\n  \"amount\": 0,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account outage",
+      "item": [
+        {
+          "name": "Stopped account-ms maps to 503",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "const error = pm.response.json();",
+                  "pm.test(\"JSON error has the shared contract\", () => {",
+                  "    pm.expect(error.status).to.eql(503);",
+                  "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(Number.isNaN(Date.parse(error.timestamp))).to.eql(false);",
+                  "    pm.expect(error.path).to.eql(\"/api/payments\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/api/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"AZ0000000000000001\",\n  \"amount\": 12.5,\n  \"currency\": \"AZN\",\n  \"description\": \"Task 26 verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
